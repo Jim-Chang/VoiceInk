@@ -7,7 +7,8 @@
   report <history.json> <輸出資料夾> <tea-v0.4.0 的 jsonl> <report.json> <spots.json> <texts.json>
       texts.json:每組每段的原始輸出、會貼出去的文字(TEA 刪私用區字元;Cohere 用 s2twp 轉繁體)。
       spots.json:tea>cohere2、tea>cohere2-nano、cohere2>cohere2-clean 每一處內容不同的地方(比之前先
-                  NFKC、去標點空白、英文小寫、t2s,所以簡繁和標點不算;顯示時再用 s2tw 轉成繁體字)。
+                  NFKC、去標點空白、英文小寫、t2s,所以簡繁和標點不算;Cohere 用 s2twp 之前的原始輸出,
+                  s2twp 改掉的詞另外統計;顯示時再用 s2tw 轉成繁體字)。
       report.json:失敗、鬼打牆、簡體字、s2twp 改詞、英文、速度、記憶體、差異數。
 """
 import difflib
@@ -70,10 +71,11 @@ def cmd_report(history, out_dir, tea_v040, report_path, spots_path, texts_path):
             pasted = opencc(raw, "s2twp")
         texts[arm] = {c: {"raw": r, "pasted": p} for c, r, p in zip(ids, raw, pasted)}
 
-    # 比內容用的單位(t2s 折疊)
+    # 比內容用的單位(t2s 折疊)。Cohere 用原始輸出折疊,s2twp 改掉的詞不算辨識差異(另外統計)
     folded = {}
     for arm in ARMS:
-        simp = opencc([texts[arm][c]["pasted"] for c in ids], "t2s")
+        key = "pasted" if arm == "tea" else "raw"
+        simp = opencc([texts[arm][c][key] for c in ids], "t2s")
         folded[arm] = {c: tokens(s) for c, s in zip(ids, simp)}
 
     silent = [c for c in ids if not tokens(items[c].get("app_text") or "")]
