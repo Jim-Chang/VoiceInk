@@ -12,6 +12,7 @@
 //   --hold 秒 [--reps N]:量模型實際佔多少記憶體。重複 N 次(預設 4):載入、用第一段一直辨識「秒」數
 //   (像一次聽寫),釋放、閒置「秒」數。每段時間寫一行 {"phase":"loaded"|"freed","t0","t1","runs"}
 //   (epoch 秒),配合外面每秒記的 vm_stat 相減。
+//   --gap 秒:每段載入前先閒置這麼久(App 兩次聽寫之間通常隔一兩分鐘),每行多記 "t0"(載入開始的 epoch 秒)。
 //
 // 編譯同 tc_bench.c(xcframework):
 //   cc -O2 -I $FW/CTranscribe.framework/Headers -I $TC/examples/common tc_cycle.c \
@@ -96,7 +97,7 @@ static char * run_once(struct transcribe_model * model, const float * pcm, int n
 
 int main(int argc, char ** argv) {
     const char * model_path = NULL, * list_path = NULL, * out_path = NULL, * lang = "zh";
-    int max_items = 30, keep = 0, hold = 0, reps = 4;
+    int max_items = 30, keep = 0, hold = 0, reps = 4, gap = 0;
     double max_sec = 28;
     for (int i = 1; i < argc; ++i) {
         const char * a = argv[i], * v = i + 1 < argc ? argv[i + 1] : NULL;
@@ -109,6 +110,7 @@ int main(int argc, char ** argv) {
         else if (!strcmp(a, "--keep")) keep = 1;
         else if (!strcmp(a, "--hold") && v) { hold = atoi(v); ++i; }
         else if (!strcmp(a, "--reps") && v) { reps = atoi(v); ++i; }
+        else if (!strcmp(a, "--gap") && v) { gap = atoi(v); ++i; }
         else { fprintf(stderr, "unknown arg %s\n", a); return 2; }
     }
     if (!model_path || !list_path || !out_path) {
@@ -183,6 +185,8 @@ int main(int argc, char ** argv) {
     if (keep) model = load_model(model_path, &sum_load);
     for (int i = 0; i < n_items; ++i) {
         double load_ms = 0, run_ms = 0;
+        if (gap > 0) sleep(gap);
+        double t0 = (double) time(NULL);
         if (!keep) model = load_model(model_path, &load_ms);
         char * text = run_once(model, pcms[i], lens[i], lang, &run_ms);
         if (!keep) { transcribe_model_free(model); model = NULL; }
@@ -190,7 +194,7 @@ int main(int argc, char ** argv) {
         sum_run += run_ms;
         fprintf(out, "{\"id\":");
         json_str(out, ids[i]);
-        fprintf(out, ",\"duration\":%.3f,\"load_ms\":%.1f,\"run_ms\":%.1f,\"text\":", lens[i] / 16000.0, load_ms, run_ms);
+        fprintf(out, ",\"t0\":%.0f,\"duration\":%.3f,\"load_ms\":%.1f,\"run_ms\":%.1f,\"text\":", t0, lens[i] / 16000.0, load_ms, run_ms);
         json_str(out, text);
         fprintf(out, "}\n");
         fflush(out);

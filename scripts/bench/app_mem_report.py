@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """把 app_mem_sample.sh 的記憶體紀錄和 VoiceInk 系統紀錄的聽寫時間對起來,只用時間和數字。
 
-每次聽寫從 punct-load(按下快捷鍵、開始錄音)到 asr(辨識完、模型釋放前)。
+每次聽寫從開始錄音(punct-load、asr-prepare 的時間減掉載入秒數)到 asr(辨識完、模型釋放前)。
 「之前」取開始前 10 秒的中位數,「聽寫中」取這段時間的最大值(free 取最小值)。
 App 重新啟動(換版本)時 PID 會變,依 PID 分組。
 
@@ -49,10 +49,13 @@ def load_dictations(start):
             continue
         ts = datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S.%f").timestamp()
         pid, msg = m.group(2), m.group(3)
-        if msg.startswith("punct-load"):
-            cur[pid] = {"pid": pid, "t0": ts}
-        elif msg.startswith("asr-prepare") and pid in cur:
-            cur[pid]["load"] = float(re.search(r"load=([\d.]+)", msg).group(1))
+        if msg.startswith(("punct-load", "asr-prepare")):
+            # 兩個模型都在開始錄音時一起載入,哪一行先寫不一定:用「寫紀錄的時間 − 載入秒數」當開始時間
+            load = float(re.search(r"load=([\d.]+)", msg).group(1))
+            d = cur.setdefault(pid, {"pid": pid, "t0": ts - load})
+            d["t0"] = min(d["t0"], ts - load)
+            if msg.startswith("asr-prepare"):
+                d["load"] = load
         elif msg.startswith("asr model=") and pid in cur:
             d = cur.pop(pid)
             d["t1"] = ts
