@@ -15,7 +15,7 @@
 
 - **邊講邊把字打進輸入框**:VoiceInk 的即時轉錄只把文字顯示在自己的錄音面板,講完才一次貼上;Breeze-ASR-25 屬於 Whisper 類模型、TEA-ASR 在 transcribe.cpp 也沒有串流,都要聽完一段才辨識(見 [../investigations/2026-10-21-dictation-app-and-asr.md](../investigations/2026-10-21-dictation-app-and-asr.md))。真的需要時用 macOS 內建聽寫。
 - **回饋給原作者**:這個 fork 不會發 PR 回 [Beingpax/VoiceInk](https://github.com/Beingpax/VoiceInk),所以照自己的慣例改(文件、README、腳本),不用為了上游而壓低改動量。但仍會定期合併上游更新(見 [../development.md](../development.md))。
-- **雲端辨識或潤稿服務**、**Intel Mac**。記憶體只在 32GB 測過(聽寫時約用 3.7GB,聽寫完釋放)。
+- **雲端辨識或潤稿服務**、**Intel Mac**。記憶體在 32GB 量過(聽寫時整台約多用 2.5GB,聽寫完釋放),16GB 也在用。
 
 ## 指導原則
 
@@ -86,7 +86,7 @@ VoiceInk.app(全部在同一個行程)
 | `VoiceInk/Features/ModelLibrary/Models/TranscriptionModel.swift` | 單一語言的模型顯示那個語言(原作者一律顯示 English) |
 | `VoiceInk/Infrastructure/Providers/Transcription/TranscribeCpp/OfflineTranscribeCppService.swift` | 長音檔:超過 30 秒、VAD 設定開著時先用語音偵測切段;一段鬼打牆(`isTruncated`)不讓整個檔案失敗,切兩半重跑、還不行再切,最後留已辨識的字、縮掉結尾的重複;8 段以上依長度排序、每 4 段一批(`runBatch`);接段時英文、數字之間補空格;計時紀錄。transcribe.cpp 0.4 的 `capabilities` 要 `try` |
 | `VoiceInk/Infrastructure/Providers/Transcription/TranscribeCpp/TranscribeCppSpeechSegmenter.swift`(新增) | 用 App 內建 whisper.cpp 的 Silero 語音偵測找出講話的區間,接成最多 30 秒的段,記住每段來自原始錄音的哪裡 |
-| `VoiceInk.xcodeproj/project.pbxproj`、`Package.resolved` 的 `transcribe-cpp-swift` | 套件從原作者的 `Beingpax/Transcribe-cpp-swift` 0.2.0-dev.856d7c1 換成我們的 [Jim-Chang/Transcribe-cpp-swift](https://github.com/Jim-Chang/Transcribe-cpp-swift) 0.4.0(官方 v0.4.0 的 Swift 原始碼原封不動,原生程式直接下載官方 release、核對 SHA256) |
+| `VoiceInk.xcodeproj/project.pbxproj`、`Package.resolved` 的 `transcribe-cpp-swift` | 套件從原作者的 `Beingpax/Transcribe-cpp-swift` 0.2.0-dev.856d7c1 換成我們的 [Jim-Chang/Transcribe-cpp-swift](https://github.com/Jim-Chang/Transcribe-cpp-swift) 0.6.0(官方 v0.6.0 的 Swift 原始碼原封不動,原生程式直接下載官方 release、核對 SHA256) |
 | 初始設定 6 個檔案:`OnboardingCoordinator`、`OnboardingFlowController`、`OnboardingView`、`OnboardingModelScreen`、`OnboardingTranscriptionSetupCard`、`TranscriptionModelDownloadCard` | 「模型」那一步的本機模型從 Parakeet V3 換成 TEA-ASR-1.1:型別從 FluidAudio 換成 transcribe.cpp 的模型和下載狀態,下載用模型頁同一個 `TranscribeCppModelManager`;卡片的說明、圖示、標籤跟著換 |
 | `README.md` | 換成這個 fork 的說明 |
 

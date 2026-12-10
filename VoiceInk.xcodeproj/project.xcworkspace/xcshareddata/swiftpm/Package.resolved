@@ -229,8 +229,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Jim-Chang/Transcribe-cpp-swift.git",
       "state" : {
-        "revision" : "90169959b6a69b769a7647bded0e76a177cb48ef",
-        "version" : "0.4.0"
+        "revision" : "3a4f13c09248e9424af9eb68e67303c963849d45",
+        "version" : "0.6.0"
       }
     },
     {
