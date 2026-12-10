@@ -126,3 +126,18 @@ M1 Pro 32GB,接電源,14:57–15:45 跑完。這台當時記憶體很緊:壓縮�
 **0.6.0 沒有省到 3GB；聽寫當下實際少用約 0.9–1GB(約 25%),載入快 6 倍,每次聽寫需要的空記憶體從約 3.5GB 降到 0.3GB。** 平時(含尖峰)少 0.9 到 1.6GB,剛好在事先訂的「至少 1GB」邊緣。辨識結果相同,Swift 介面只有新增、沒有刪改(32 項新增)。
 
 建議升級:記憶體比預期省得少,但對常常記憶體不夠的 16GB Mac,「每次聽寫不用再擠出 3.5GB」和「載入 0.14 秒」比 footprint 的數字更實際。升級要在 `Jim-Chang/Transcribe-cpp-swift` 加 0.6.0 的 tag(照 0.4.0 的做法鏡像官方 `bindings/swift`),App 改版本後重編,再在 App 裡記一次聽寫中的 footprint 和 `asr-prepare` 載入時間。
+
+## 升級(2026-12-10)
+
+使用者看完結果決定升級。
+
+- **套件**:[Jim-Chang/Transcribe-cpp-swift](https://github.com/Jim-Chang/Transcribe-cpp-swift) 加 `0.6.0` tag(commit `3a4f13c`):官方 v0.6.0(`fcdf11ce`)的 `bindings/swift` 原始碼和測試原封不動,`Package.swift` 指向官方 release 的 `TranscribeCpp.xcframework.zip`(SHA256 `f28118bb…`,和 GitHub 上的 digest 相同)。`scripts/test.sh`:92 項測試 21 項通過、71 項沒有模型所以略過、0 失敗。
+- **App**:`project.pbxproj`、`Package.resolved` 改成 0.6.0,Swift 程式不用改就編得過;`scripts/test-punctuation.sh` 42/42 通過。App 裡的 transcribe.cpp 版本字串是 `0.6.0`(`fcdf11c`)。
+- **安裝**:16:41 這台、16:42 另一台(16GB)都換成新版(另一台照 README 用複製的,舊版移到垃圾桶)。換版本後每台第一次聽寫會多等約 10 秒(macOS 重新編譯 Metal 程式),之後正常。
+
+### App 裡的對照(0.4.0)
+
+12-09、12-10 兩天 App 裡的模型載入(`asr-prepare`,按下快捷鍵就開始載入,一邊錄音一邊載):322 次,中位數 1.43 秒,10% 的時候不到 1.03 秒、10% 的時候超過 2.11 秒,最長 2.75 秒。比評測的 0.9 秒慢,因為這台平常記憶體很緊(壓縮區 8GB 以上,free 不到 1GB),每次要先擠出 3.5GB。321 次裡有 20 次(6%)錄音比載入還短,放開快捷鍵後還要等模型載入完。
+
+升級後在 App 裡的載入時間和記憶體,用 `scripts/bench/app_mem_sample.sh`(每秒記 App 的 footprint 和整台的記憶體)加 `scripts/bench/app_mem_report.py`(和聽寫時間對起來)量,結果補在下面。
+

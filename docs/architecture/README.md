@@ -2,7 +2,7 @@
 
 這份文件是這個 fork「想做什麼、已經決定什麼、現在進行到哪裡」的唯一真相來源(single source of truth)。研究細節與來源在 [../investigations/](../investigations/),執行步驟與紀錄在 [../plan/](../plan/),這裡只放結論與決策。
 
-最後更新:2026-10-22(長音檔:語音偵測切段、鬼打牆的保險、長文字分段補標點、批次辨識;transcribe.cpp 升到 0.4.0)。
+最後更新:2026-12-10(transcribe.cpp 升到 0.6.0;比較 Cohere Transcribe 2 後不換)。
 
 ## 專案目標
 
@@ -117,6 +117,8 @@ VoiceInk.app(全部在同一個行程)
 - **2026-10-22 長音檔:語音偵測切段、鬼打牆的保險、長文字分段補標點。** 用「轉錄音檔」轉 1 小時 43 分的會議錄音時,某一段讓 TEA 同一句重複到產生上限,整個檔案失敗。改成:一段沒辨識完就切兩半重跑、還不行再切(到不到 4 秒為止),最後只留已辨識的字、縮掉結尾的重複,文字裡不加記號、只在紀錄寫時間位置;超過 30 秒的錄音先用 App 內建的 Silero 語音偵測只送講話的部分(跟著原作者的 VAD 設定;短句聽寫比較過沒有變好,所以不用);補標點超過 400 字時切成重疊的 300 字視窗(整段送時 3 萬字要 103 秒)。同一段會議錄音:原本失敗 → 轉完約 6 分半(語音偵測 20 秒、辨識 370 秒、補標點 5 秒),沒有卡住的段。見 [../plan/2026-10-22-long-audio-segmentation.md](../plan/2026-10-22-long-audio-segmentation.md)。
 - **2026-10-22 TEA 不加詞彙表;transcribe.cpp 升到 0.4.0。** transcribe.cpp 0.3 起可以給模型一份專有名詞清單。218 段實際聽寫量測:清單詞修好 16 處,但和清單無關的地方變壞 34、變好 23,短句多 92 毫秒,事先定的標準沒過,不採用(固定聽錯的詞可以用 Word Replacements 改)。只升級到 0.4.0 則 218 段有 217 段逐字相同、速度和記憶體一樣,又多了「偵測到重複就提早停」,所以升級。原作者的套件還在 0.2,照他的做法自己做一份可安裝的副本 [Jim-Chang/Transcribe-cpp-swift](https://github.com/Jim-Chang/Transcribe-cpp-swift)(官方 Swift 原始碼原封不動,原生程式直接下載官方 release、核對 SHA256);原作者追上以後換回他的。見 [../plan/2026-10-22-tea-vocabulary.md](../plan/2026-10-22-tea-vocabulary.md)。
 - **2026-10-22 轉錄音檔時批次辨識。** transcribe.cpp 0.x 同一個模型一次只能跑一個辨識,要加快只能用官方的 `runBatch` 一次送好幾段。同一段 1 小時 43 分的會議錄音(274 段)量測:照時間順序每 4 段一批只快 1.34 倍(同一批的短段要補長、陪最長那段跑);先依長度排序再分批快 1.67 倍(辨識 361 → 217 秒),尖峰記憶體多 0.54GB,269 段和一段一段跑逐字相同(差 5 字),鬼打牆的段照樣切兩半救回來;每批 8 段沒有更快、記憶體多 1.2GB。短句長短混在一起時批次沒有好處,所以只在 8 段以上(約 4 分鐘以上的錄音)用,平常的聽寫不變。App 裡實測辨識 370 → 211 秒,整個轉檔約 6 分半 → 4 分鐘。實測時發現 VoiceInk 被蓋在別的視窗後面會被 macOS 降速(App Nap:辨識 268 秒、補標點 5 → 21 秒),所以轉檔期間告訴系統這是使用者要做的事、不要降速(也不會閒置睡眠)。見 [../plan/2026-10-23-tea-batch.md](../plan/2026-10-23-tea-batch.md)。
+- **2026-12-09 不換 Cohere Transcribe 2。** Cohere 2026-12-07 發布,官方說是最準的開源語音辨識模型(主要是英文排行榜)。218 段實際聽寫用 Sonnet 只看文字盲評:TEA 對 129 處、Cohere 2 對 107 處(中文 108:75,有英文的地方 21:32)。它快約 1.7 倍、英文技術詞比較好,但中文漏字、多字、同音字比較多(解碼器只有約 0.2B,TEA 的解碼器是 1.7B 的中文語言模型),而且輸出全是簡體,轉成台灣用詞時每 1000 字約有 3 個講的詞被改掉(文件→檔案、綁定→繫結)。事先訂的條件沒過,沒有做使用者盲測。有人用台灣資料微調以後再測。見 [../investigations/2026-12-09-cohere-transcribe-2.md](../investigations/2026-12-09-cohere-transcribe-2.md)。
+- **2026-12-10 transcribe.cpp 升到 0.6.0。** 0.6.0 跑 TEA 的 footprint 從 3.7GB 降到 0.4GB,但大多是記帳方式不同:權重改成直接用模型檔(mmap),GPU 用的時候鎖住,算在系統頭上。改用「同一個行程輪流載入、釋放,比整台記憶體」量:聽寫當下整台多用 0.4.0 3.4–3.7GB、0.6.0 2.4–2.8GB(少約 1GB);每次聽寫要另外騰出的空記憶體 3.5 → 0.3GB(0.4.0 每次都把 2GB 多的權重複製一份);載入 0.9 → 0.14 秒。辨識速度一樣,218 段有 216 段逐字相同(差兩個逗號和「爲/為」)。App 每次聽寫都重新載入模型:12-09、12-10 App 裡 0.4.0 載入中位數 1.43 秒(322 次),有 20 次錄音比載入還短,放開快捷鍵還要等。鏡像 [Jim-Chang/Transcribe-cpp-swift](https://github.com/Jim-Chang/Transcribe-cpp-swift) 加 0.6.0(官方 Swift 原始碼原封不動),兩台 Mac 都換成新版。見 [../investigations/2026-12-10-transcribe-cpp-0.6-memory.md](../investigations/2026-12-10-transcribe-cpp-0.6-memory.md)。
 
 ## 目前進度
 
@@ -128,6 +130,8 @@ VoiceInk.app(全部在同一個行程)
 - 完成:長音檔(語音偵測切段、鬼打牆的保險、長文字分段補標點),見 [../plan/2026-10-22-long-audio-segmentation.md](../plan/2026-10-22-long-audio-segmentation.md)。
 - 完成:TEA 詞彙表的量測(不採用)和 transcribe.cpp 升到 0.4.0,見 [../plan/2026-10-22-tea-vocabulary.md](../plan/2026-10-22-tea-vocabulary.md)。
 - 完成:轉錄音檔的批次辨識,見 [../plan/2026-10-23-tea-batch.md](../plan/2026-10-23-tea-batch.md)。
+- 完成:和 Cohere Transcribe 2 比準確度(不換),見 [../investigations/2026-12-09-cohere-transcribe-2.md](../investigations/2026-12-09-cohere-transcribe-2.md)。
+- 完成:transcribe.cpp 升到 0.6.0,見 [../investigations/2026-12-10-transcribe-cpp-0.6-memory.md](../investigations/2026-12-10-transcribe-cpp-0.6-memory.md)。
 - 暫停:邊講邊出字(錄音時在面板顯示預覽,貼出去的文字不變),只查了資料、寫好實驗設計,量測沒跑。見 [../investigations/2026-10-22-streaming-preview.md](../investigations/2026-10-22-streaming-preview.md)。
 - 暫停:打包給其他 Mac(步驟 d:打包腳本、README 寫給別人用的安裝方式)。見 [../plan/2026-10-21-in-app-model-download.md](../plan/2026-10-21-in-app-model-download.md)。其他步驟已經做完或用不到:模型在 App 裡下載(模型頁和初始設定都能一鍵下載 TEA)、CT 內建在 App 裡;預設值只把中文提示詞寫進 App,其他設定用內建的匯出、匯入(使用者 2026-10-22 決定)。自己的 Mac 用複製 App 的方式就夠(見 README),要給別人用時再做;沒有付費開發者帳號就不能公證,對方第一次打開要手動允許。
 - 待決定:用 Word Replacements 修 TEA 固定會聽錯的詞(詞彙表不採用之後的建議,見 [../plan/2026-10-22-tea-vocabulary.md](../plan/2026-10-22-tea-vocabulary.md) 的結論)。要做時從實際聽寫整理「錯的寫法 → 正確寫法」草稿給使用者確認。
