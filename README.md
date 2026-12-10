@@ -4,7 +4,7 @@
 
 這是 [Beingpax/VoiceInk](https://github.com/Beingpax/VoiceInk)(開源的 macOS 聽寫 App,GPLv3)的 fork,我們的修改都在 `zhtw` 分支:
 
-- **語音辨識**:[TEA-ASR-1.1](https://huggingface.co/JacobLinCool/TEA-ASR-1.1)(以 Qwen3-ASR-1.7B 微調的台灣華語模型),原生繁體、台灣用詞、中英夾雜。用 transcribe.cpp 0.4.0 執行,短句辨識約 0.2 秒(M1 Pro)。
+- **語音辨識**:[TEA-ASR-1.1](https://huggingface.co/JacobLinCool/TEA-ASR-1.1)(以 Qwen3-ASR-1.7B 微調的台灣華語模型),原生繁體、台灣用詞、中英夾雜。用 transcribe.cpp 0.6.0 執行,短句辨識約 0.2 秒(M1 Pro)。
 - **補標點**:[CT-Transformer](https://modelscope.cn/models/iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch)(FunASR 的中英文標點模型,int8 版跟著 App 一起裝),用 sherpa-onnx 在 App 裡以 CPU 執行,每段幾毫秒。**只把標點插回原文,一個字都不改。**
 - 兩個模型都是開始錄音時載入、聽寫結束就釋放,App 閒著時不佔記憶體。
 
@@ -12,7 +12,7 @@
 
 ## 安裝
 
-需求:Apple Silicon、macOS 15 以上、Xcode(App Store 安裝並打開過一次)、Homebrew。記憶體建議 16GB 以上(聽寫時約用 3.7GB,只在 32GB 測過)。
+需求:Apple Silicon、macOS 15 以上、Xcode(App Store 安裝並打開過一次)、Homebrew。記憶體建議 16GB 以上(聽寫時整台約多用 2.5GB,聽寫完釋放;在 32GB 量過,16GB 也在用)。
 
 ```bash
 git clone -b zhtw https://github.com/Jim-Chang/VoiceInk.git ~/Documents/koding_work/VoiceInk
@@ -73,7 +73,7 @@ VoiceInk 和這個 fork 的修改都是 [GPLv3](LICENSE)。原作者的說明請
 |---|---|---|
 | TEA-ASR-1.1 | MIT(底層 Qwen3-ASR-1.7B 是 Apache 2.0) | [JacobLinCool/TEA-ASR-1.1](https://huggingface.co/JacobLinCool/TEA-ASR-1.1),轉成 transcribe.cpp 格式放在 [dorajim15/TEA-ASR-1.1-transcribe-cpp](https://huggingface.co/dorajim15/TEA-ASR-1.1-transcribe-cpp) |
 | CT-Transformer 標點模型 | Apache 2.0(ModelScope 頁面);FunASR 模型授權要求註明來源、保留模型名稱 | 阿里巴巴 FunASR 的 [punc_ct-transformer_zh-cn-common-vocab272727-pytorch](https://modelscope.cn/models/iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch),sherpa-onnx 轉成的 `sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12-int8` |
-| transcribe.cpp 0.4.0 | MIT | [handy-computer/transcribe.cpp](https://github.com/handy-computer/transcribe.cpp);Swift 套件是我們照原作者做法放的副本 [Jim-Chang/Transcribe-cpp-swift](https://github.com/Jim-Chang/Transcribe-cpp-swift) |
+| transcribe.cpp 0.6.0 | MIT | [handy-computer/transcribe.cpp](https://github.com/handy-computer/transcribe.cpp);Swift 套件是我們照原作者做法放的副本 [Jim-Chang/Transcribe-cpp-swift](https://github.com/Jim-Chang/Transcribe-cpp-swift) |
 | sherpa-onnx | Apache 2.0 | [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) |
 | ONNX Runtime | MIT | [microsoft/onnxruntime](https://github.com/microsoft/onnxruntime) |
 | Breeze-ASR-25(選用的備用) | Apache 2.0 | [MediaTek-Research/Breeze-ASR-25](https://huggingface.co/MediaTek-Research/Breeze-ASR-25) |
