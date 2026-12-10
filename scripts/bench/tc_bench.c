@@ -29,6 +29,9 @@
 //                  所有半段一樣每 N 段一批,還是停下就再切,切到不到 --min-retry-sec(4)秒為止。
 //   輸出多了每批一行({"batch":…},時間和逐段狀態)和最後一行 {"summary":…};每個錄音一行照舊,
 //   加上 chunks(App 的每一段:狀態、重跑次數、文字)。
+//
+// 逐字/精簡(--style verbatim|clean,Cohere Transcribe 2 的 transcript_style)要 transcribe.cpp 0.6.0 的
+// 標頭檔,編譯時加 -DTC_STYLE(見 docs/investigations/2026-12-09-cohere-transcribe-2.md)。
 
 #include "transcribe.h"
 
@@ -108,6 +111,7 @@ typedef struct {
     const char ** vocabulary;
     int n_vocabulary;
     const char * prompt;
+    int style;  // 0 預設、1 verbatim、2 clean
 } opts_t;
 
 // 一行一個詞,略過空行;不排序、不去重(照檔案的順序送,檔案自己整理好)。
@@ -149,6 +153,11 @@ static void init_run_params(struct transcribe_run_params * rp, const opts_t * o)
     rp->vocabulary = o->vocabulary;
     rp->n_vocabulary = o->n_vocabulary;
     rp->prompt = o->prompt;
+#endif
+#ifdef TC_STYLE
+    rp->transcript_style = o->style == 1 ? TRANSCRIBE_TRANSCRIPT_STYLE_VERBATIM
+                         : o->style == 2 ? TRANSCRIBE_TRANSCRIPT_STYLE_CLEAN
+                         : TRANSCRIBE_TRANSCRIPT_STYLE_DEFAULT;
 #endif
 }
 
@@ -495,7 +504,7 @@ static int run_batched(struct transcribe_model * model, double load_ms, char ** 
 
 int main(int argc, char ** argv) {
     const char * model_path = NULL, * list_path = NULL, * out_path = NULL;
-    opts_t o = { NULL, TRANSCRIBE_ITN_MODE_DEFAULT, 0, 3, 1600, 0, NULL, 0, NULL };
+    opts_t o = { NULL, TRANSCRIBE_ITN_MODE_DEFAULT, 0, 3, 1600, 0, NULL, 0, NULL, 0 };
     batch_opts_t b = { 0, 0, 0, 4 };
     transcribe_backend_request backend = TRANSCRIBE_BACKEND_METAL;
     for (int i = 1; i < argc; ++i) {
@@ -520,6 +529,10 @@ int main(int argc, char ** argv) {
             ++i;
         }
         else if (!strcmp(a, "--prompt") && v) { o.prompt = v; ++i; }
+        else if (!strcmp(a, "--style") && v) {
+            o.style = !strcmp(v, "verbatim") ? 1 : !strcmp(v, "clean") ? 2 : 0;
+            ++i;
+        }
         else if (!strcmp(a, "--batch") && v) { b.batch = atoi(v); ++i; }
         else if (!strcmp(a, "--sort-length")) b.sort_length = 1;
         else if (!strcmp(a, "--retry-split")) b.retry_split = 1;
@@ -535,6 +548,12 @@ int main(int argc, char ** argv) {
 #ifndef TC_PROMPTING
     if (o.n_vocabulary > 0 || o.prompt) {
         fprintf(stderr, "--vocabulary-file / --prompt need a build with -DTC_PROMPTING (transcribe.cpp >= 0.3.0)\n");
+        return 2;
+    }
+#endif
+#ifndef TC_STYLE
+    if (o.style) {
+        fprintf(stderr, "--style needs a build with -DTC_STYLE (transcribe.cpp >= 0.6.0)\n");
         return 2;
     }
 #endif
